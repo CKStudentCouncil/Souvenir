@@ -60,6 +60,14 @@
         </router-link>
 
         <router-link
+          v-if="auth.isAdmin"
+          to="/admin/stand-sales"
+          @click="menuOpen = false"
+        >
+          校慶銷售登記
+        </router-link>
+
+        <router-link
           v-if="auth.isSuperAdmin"
           to="/admin/analytics"
           @click="menuOpen = false"

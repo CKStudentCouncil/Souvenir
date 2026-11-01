@@ -108,6 +108,12 @@ const routes = [
         meta: { requiresSuperAdmin: true }
       },
       {
+        path: 'stand-sales',
+        name: 'admin-stand-sales',
+        component: () => import('pages/StandSalesPage.vue'),
+        meta: { requiresAdmin: true }
+      },
+      {
         path: 'survey',
         name: 'admin-survey',
         component: () => import('pages/SurveyAdminPage.vue')
