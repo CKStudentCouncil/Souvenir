@@ -120,6 +120,26 @@
     </div>
 
     <div class="report" :class="{ refreshing: archiveLoading }">
+      <section v-if="stand.count" class="total-grid" aria-label="線上與現場合計">
+        <article v-for="total in totals" :key="total.key" class="total">
+          <p class="kpi-label">{{ total.label }}</p>
+          <p class="kpi-value">{{ total.value }}</p>
+          <div class="total-bar" aria-hidden="true">
+            <span
+              v-for="part in total.parts"
+              :key="part.key"
+              :style="{ flexGrow: part.share, background: part.color }"
+            />
+          </div>
+          <p class="total-split">
+            <span v-for="part in total.parts" :key="part.key">
+              <span class="list-swatch" :style="{ background: part.color }" aria-hidden="true" />
+              {{ part.label }} {{ part.value }}（{{ formatPercent(part.share) }}）
+            </span>
+          </p>
+        </article>
+      </section>
+
       <section class="kpi-grid" aria-label="重點指標">
         <article v-for="kpi in kpis" :key="kpi.key" class="kpi">
           <p class="kpi-label">{{ kpi.label }}</p>
@@ -526,12 +546,127 @@
         </div>
       </section>
 
+      <section class="analytics-section">
+        <div class="section-heading">
+          <p class="eyebrow">校慶現場銷售</p>
+        </div>
+
+        <div v-if="standLoading || standError || !stand.count" class="panel hint-panel">
+          <p class="panel-copy">
+            <template v-if="standLoading">載入中...</template>
+            <template v-else-if="standError">無法讀取校慶現場銷售，請重新整理頁面。</template>
+            <template v-else>{{ current.year }} 年還沒有現場銷售紀錄。在「校慶銷售登記」登記後，這裡會即時更新。</template>
+          </p>
+        </div>
+
+        <template v-else>
+          <div class="kpi-grid stand-kpis" aria-label="現場銷售重點指標">
+            <article v-for="kpi in standKpis" :key="kpi.key" class="kpi">
+              <p class="kpi-label">{{ kpi.label }}</p>
+              <p class="kpi-value">{{ kpi.value }}</p>
+              <p v-if="kpi.note" class="kpi-note">{{ kpi.note }}</p>
+            </article>
+          </div>
+
+          <div class="stack">
+            <div class="card-grid">
+              <ChartCard
+                title="每日營收"
+                subtitle="依銷售日期，補登的銷售算在銷售當天"
+                :table="standDayTable"
+              >
+                <BarList :rows="standDayRows" :colors="[STAND_COLOR]" :series-labels="['現場']" :format="formatCurrency" />
+              </ChartCard>
+
+              <ChartCard
+                title="現場熱銷商品"
+                subtitle="售出件數，各尺寸合併計算"
+                :table="standProductTable"
+              >
+                <BarList :rows="standProductRows" :colors="[STAND_COLOR]" :series-labels="['現場']" :format="formatUnits" />
+              </ChartCard>
+            </div>
+
+            <ChartCard
+              title="銷售時段"
+              subtitle="各時段的銷售筆數占比，依登記時間（台灣時間），可用來安排攤位人力"
+              :table="standHourTable"
+              :empty="!stand.hours.length"
+              empty-text="都是補登的銷售，沒有登記時間"
+            >
+              <ColumnChart
+                :labels="stand.hours.map((row) => String(row.hour))"
+                :series="standHourSeries"
+                label="現場各時段銷售筆數占比長條圖"
+                :format="formatPercent"
+                :axis-format="formatPercentTick"
+                :tooltip-title="(i) => `${stand.hours[i].hour}:00–${stand.hours[i].hour}:59`"
+              />
+              <p v-if="stand.untimed" class="chart-note">
+                另有 {{ stand.untimed }} 筆是隔天以後補登的，沒有銷售時間，不列入。
+              </p>
+            </ChartCard>
+          </div>
+        </template>
+      </section>
+
+      <section v-if="stand.count" class="analytics-section">
+        <div class="section-heading">
+          <p class="eyebrow">線上與現場比較</p>
+        </div>
+        <div class="stack">
+          <ChartCard
+            title="通路占比"
+            subtitle="今年線上訂單與現場銷售，各占合計的比例"
+            :legend="CHANNELS"
+            :table="channelTable"
+          >
+            <StackedBars
+              :rows="channelRows"
+              :colors="CHANNEL_COLOR_OF"
+              label="線上與現場營收、件數、筆數占比堆疊長條圖"
+              :describe="(segment) => `${formatPercent(segment.share)}（${segment.value}）`"
+            />
+          </ChartCard>
+
+          <div class="card-grid">
+            <ChartCard
+              title="商品組合"
+              subtitle="各商品占該通路售出件數的比例，各尺寸合併計算"
+              :legend="CHANNELS"
+              :table="mixTable"
+            >
+              <BarList :rows="mixRows" :colors="CHANNEL_COLORS" :series-labels="CHANNEL_LABELS" :format="formatPercent" />
+            </ChartCard>
+
+            <ChartCard
+              title="尺寸分布"
+              subtitle="外套、短踢、帽踢等有尺寸的商品，各尺寸的件數占比"
+              :legend="CHANNELS"
+              :table="channelSizeTable"
+              :empty="!stand.sizes.length"
+            >
+              <ColumnChart
+                :labels="stand.sizes.map((row) => row.label)"
+                :series="channelSizeSeries"
+                label="線上與現場各尺寸件數占比長條圖"
+                :format="formatPercent"
+                :axis-format="formatPercentTick"
+                :tooltip-title="(i) => `尺寸 ${stand.sizes[i].label}`"
+              />
+            </ChartCard>
+          </div>
+        </div>
+      </section>
+
       <p class="page-footnote">
         日期與時段以台灣時間計算。「同期」只比較往年開賣後同一天、同一時刻為止的資料；「全期」比較往年整段銷售期間。
         開賣前成立的訂單算在第 1 天，往年結束日之後的訂單算在最後一天。平均客單價不含 NT$0 的訂單（例如公關品）。
         下單熱力圖、促銷成效、客群商品偏好與購物籃分析不含公關品訂單。往年匯入的資料沒有記錄滿額贈品，顯示為「—」。
         客群商品偏好與購物籃分析依商品類別計算，往年的商品依名稱歸入今年的類別（例如黑色短踢算短踢、各款鑰匙圈合併）。
         交叉購買的「倍」是提升度：買了左側類別的訂單也買上方類別的比例，除以全部訂單買上方類別的比例；大於 1 倍代表兩者常一起買，適合做成組合或加購。
+        校慶現場銷售來自「校慶銷售登記」，以原價計算、沒有優惠；往年沒有現場銷售資料，所以總營收與現場銷售不和往年比較。
+        除了總營收與總售出件數，現場銷售之前的圖表都只含線上訂單。線上與現場比較的商品組合與尺寸分布不含公關品訂單。
       </p>
     </div>
   </div>
@@ -570,6 +705,17 @@ const TOP_PRODUCTS = 8
 // validator); 其他 is gray.
 const CATEGORY_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6']
 const OTHER_COLOR = '#aeaeb2'
+// Online orders and stand sales, compared within this year: online keeps this
+// year's blue, the stand takes the orange of the category palette (the pair
+// was checked with the dataviz palette validator).
+const STAND_COLOR = '#eb6834'
+const CHANNELS = [
+  { key: 'online', label: '線上', color: CURRENT_COLOR },
+  { key: 'stand', label: '現場', color: STAND_COLOR }
+]
+const CHANNEL_COLORS = CHANNELS.map((channel) => channel.color)
+const CHANNEL_LABELS = CHANNELS.map((channel) => channel.label)
+const CHANNEL_COLOR_OF = Object.fromEntries(CHANNELS.map((channel) => [channel.label, channel.color]))
 
 // 全期: the compared year's whole sale. 同期: only up to the same day and time
 // of its sale as now.
@@ -578,12 +724,13 @@ const BASIS_OPTIONS = [
   { value: 'same', label: '同期' }
 ]
 
-// Totals (additive) grow through the sale; averages and rates don't.
+// Totals (additive) grow through the sale; averages and rates don't. Once
+// the stand has sales, the totals it also has are named as online only.
 const KPI_META = {
-  revenue: { label: '營收', format: formatCurrency, additive: true },
+  revenue: { label: '營收', onlineLabel: '線上營收', format: formatCurrency, additive: true },
   orders: { label: '訂單數', format: formatCount, additive: true },
   aov: { label: '平均客單價', format: formatCurrency, note: '不含 NT$0 訂單' },
-  units: { label: '售出件數', format: formatCount, additive: true },
+  units: { label: '售出件數', onlineLabel: '線上售出件數', format: formatCount, additive: true },
   unitsPerOrder: { label: '平均每單件數', format: formatDecimal },
   comboRate: { label: '組合優惠使用率', format: formatPercent }
 }
@@ -619,6 +766,13 @@ const MIX_DIMENSIONS = [
   { key: 'grades', label: '建中年級', subtitle: '建國中學各年級' }
 ]
 
+// Online and stand added up (the top tiles) and side by side (通路占比).
+const CHANNEL_METRICS = [
+  { key: 'revenue', label: '營收', total: '總營收', format: formatCurrency },
+  { key: 'units', label: '售出件數', total: '總售出件數', format: formatUnits },
+  { key: 'orders', label: '筆數', format: (value) => `${formatCount(value)} 筆` }
+]
+
 const ARROWS = { up: '▲', down: '▼', flat: '－' }
 const CHANGE_WORDS = { up: '成長', down: '減少', flat: '' }
 const HOUR_LABELS = Array.from({ length: 24 }, (_, hour) => String(hour))
@@ -634,6 +788,9 @@ const {
   current,
   previous,
   report,
+  standLoading,
+  standError,
+  stand,
   importDraft,
   importSummary,
   importing,
@@ -719,7 +876,7 @@ const kpis = computed(() =>
     const progress = meta.additive && report.value.ongoing && !report.value.sameTime && kpi.previous > 0
     return {
       key: kpi.key,
-      label: meta.label,
+      label: (stand.value.count && meta.onlineLabel) || meta.label,
       note: meta.note,
       value: meta.format(kpi.value),
       previous: meta.format(kpi.previous),
@@ -1030,6 +1187,95 @@ const productLists = computed(() => {
   return lists
 })
 
+// ---- Stand sales, and online against the stand ----
+
+// Each metric's online and stand figures, with their shares of the two added up.
+function channelParts(metric) {
+  const values = [stand.value.online[metric.key], stand.value.summary[metric.key]]
+  const sum = values[0] + values[1]
+  return CHANNELS.map((channel, i) => ({
+    ...channel,
+    count: values[i],
+    share: sum ? values[i] / sum : 0,
+    value: metric.format(values[i])
+  }))
+}
+
+const totals = computed(() =>
+  CHANNEL_METRICS.filter((metric) => metric.total).map((metric) => ({
+    key: metric.key,
+    label: metric.total,
+    value: metric.format(stand.value.online[metric.key] + stand.value.summary[metric.key]),
+    parts: channelParts(metric)
+  }))
+)
+
+const standKpis = computed(() => {
+  const { summary, online, payments } = stand.value
+  const [cash, ...others] = payments
+  const otherPaid = others.filter((method) => method.sales)
+  return [
+    { key: 'revenue', label: '現場營收', value: formatCurrency(summary.revenue) },
+    { key: 'orders', label: '銷售筆數', value: formatCount(summary.orders) },
+    { key: 'units', label: '售出件數', value: formatCount(summary.units) },
+    {
+      key: 'aov',
+      label: '平均每筆金額',
+      value: formatCurrency(summary.aov),
+      note: `線上平均客單價 ${formatCurrency(online.aov)}`
+    },
+    {
+      key: 'unitsPerOrder',
+      label: '平均每筆件數',
+      value: formatDecimal(summary.unitsPerOrder),
+      note: `線上平均每單 ${formatDecimal(online.unitsPerOrder)} 件`
+    },
+    {
+      key: 'cash',
+      label: '現金收入',
+      value: formatCurrency(cash.revenue),
+      note: otherPaid.length
+        ? otherPaid.map((method) => `${method.label} ${formatCurrency(method.revenue)}`).join('・')
+        : '全部收現金'
+    }
+  ]
+})
+
+const standDayRows = computed(() => stand.value.days.map((day) => ({ label: day.label, values: [day.revenue] })))
+const standProductRows = computed(() =>
+  stand.value.products.map((product) => ({ label: product.label, values: [product.units] }))
+)
+
+const standHourSeries = computed(() => {
+  const { hours } = stand.value
+  return [{
+    key: 'stand',
+    label: '現場',
+    color: STAND_COLOR,
+    values: hours.map((row) => row.share),
+    detail: (i) => `${formatCount(hours[i].count)} 筆・${formatCurrency(hours[i].revenue)}`
+  }]
+})
+
+const channelRows = computed(() =>
+  CHANNEL_METRICS.map((metric) => ({ label: metric.label, bars: [{ label: '', segments: channelParts(metric) }] }))
+)
+
+const mixRows = computed(() =>
+  stand.value.mix.map((row) => ({ label: row.label, values: CHANNELS.map((channel) => row[channel.key].share) }))
+)
+
+// Column series from rows of { online: { count, share }, stand: {...} }.
+const channelSizeSeries = computed(() =>
+  CHANNELS.map((channel) => ({
+    key: channel.key,
+    label: channel.label,
+    color: channel.color,
+    values: stand.value.sizes.map((row) => row[channel.key].share),
+    detail: (i) => formatUnits(stand.value.sizes[i][channel.key].count)
+  }))
+)
+
 // ---- Table views ----
 
 function seriesTable(series, format) {
@@ -1076,6 +1322,49 @@ const unitTable = computed(() => shareTable('件數', report.value.units, '筆')
 const sizeTable = computed(() => shareTable('尺寸', report.value.sizes, '件'))
 
 const penetrationTable = computed(() => shareTable('商品類別', report.value.basket.products, '筆'))
+
+const standDayTable = computed(() => ({
+  columns: ['日期', '營收', '筆數', '件數'],
+  rows: stand.value.days.map((day) => [day.label, formatCurrency(day.revenue), formatCount(day.orders), formatCount(day.units)])
+}))
+
+const standProductTable = computed(() => ({
+  columns: ['商品', '件數', '金額'],
+  rows: stand.value.products.map((product) => [product.label, formatCount(product.units), formatCurrency(product.amount)])
+}))
+
+const standHourTable = computed(() => ({
+  columns: ['時段', '筆數占比', '營收'],
+  rows: stand.value.hours.map((row) => [
+    `${row.hour}:00–${row.hour}:59`,
+    `${formatPercent(row.share)}（${formatCount(row.count)} 筆）`,
+    formatCurrency(row.revenue)
+  ])
+}))
+
+const channelTable = computed(() => ({
+  columns: ['項目', ...CHANNEL_LABELS, '合計'],
+  rows: CHANNEL_METRICS.map((metric) => {
+    const parts = channelParts(metric)
+    return [
+      metric.label,
+      ...parts.map((part) => `${part.value}（${formatPercent(part.share)}）`),
+      metric.format(parts[0].count + parts[1].count)
+    ]
+  })
+}))
+
+// Rows of { label, online: { count, share }, stand: {...} } by channel.
+function channelShareTable(header, rows, unit) {
+  const cell = (entry) => `${formatPercent(entry.share)}（${formatCount(entry.count)} ${unit}）`
+  return {
+    columns: [header, ...CHANNEL_LABELS],
+    rows: rows.map((row) => [row.label, ...CHANNELS.map((channel) => cell(row[channel.key]))])
+  }
+}
+
+const mixTable = computed(() => channelShareTable('商品', stand.value.mix, '件'))
+const channelSizeTable = computed(() => channelShareTable('尺寸', stand.value.sizes, '件'))
 
 const promotionUsageTable = computed(() => {
   const cell = (entry) => (entry ? `${formatPercent(entry.share)}（${formatCount(entry.orders)} 筆）` : '—')

@@ -3,7 +3,8 @@ import { useAuthStore } from 'src/stores/auth'
 import { useToastStore } from 'src/stores/toast'
 import { watchAllOrders } from 'src/services/orderService'
 import { fetchArchivedOrders, fetchSalesArchives, saveSalesArchive } from 'src/services/salesArchiveService'
-import { buildCampaign, buildReport, CURRENT_YEAR, OPEN_DATE } from 'src/utils/salesAnalytics'
+import { watchStandSales } from 'src/services/standSalesService'
+import { buildCampaign, buildReport, buildStandReport, CURRENT_YEAR, OPEN_DATE } from 'src/utils/salesAnalytics'
 import { countOutsidePeriod, readSalesWorkbook } from 'src/utils/salesImport'
 
 // Only super admins reach this page, so a refusal means the salesArchive
@@ -13,14 +14,18 @@ function failureMessage(message, error) {
 }
 
 // The analytics page: this year's orders, live from Firestore, against a past
-// year imported into salesArchive.
+// year imported into salesArchive, plus this year's sales at the school-fair
+// stand (standSales), also live.
 export function useSalesAnalytics() {
   const auth = useAuthStore()
   const toast = useToastStore()
 
   // shallowRef: the order lists are replaced as a whole, never edited.
   const orders = shallowRef([])
+  const standSales = shallowRef([])
   const loading = ref(true)
+  const standLoading = ref(true)
+  const standError = ref(false)
   const liveError = ref(false)
   const updatedAt = ref(null)
   const now = ref(Date.now())
@@ -35,6 +40,7 @@ export function useSalesAnalytics() {
   const basis = ref('full')
 
   let stopWatching = null
+  let stopWatchingStand = null
   let clock = null
 
   onMounted(() => {
@@ -53,6 +59,20 @@ export function useSalesAnalytics() {
         toast.show('無法即時讀取訂單，請重新整理頁面')
       }
     )
+    stopWatchingStand = watchStandSales(
+      (list) => {
+        standSales.value = list
+        updatedAt.value = new Date()
+        standError.value = false
+        standLoading.value = false
+      },
+      (error) => {
+        console.error('Stand sales listener failed:', error)
+        standError.value = true
+        standLoading.value = false
+        toast.show(failureMessage('無法讀取校慶現場銷售', error))
+      }
+    )
     // Keeps "today" and the same-time comparison moving between orders.
     clock = setInterval(() => {
       now.value = Date.now()
@@ -62,6 +82,7 @@ export function useSalesAnalytics() {
 
   onBeforeUnmount(() => {
     stopWatching?.()
+    stopWatchingStand?.()
     clearInterval(clock)
   })
 
@@ -130,6 +151,10 @@ export function useSalesAnalytics() {
 
   const report = computed(() =>
     buildReport({ current: current.value, previous: previous.value, basis: basis.value })
+  )
+
+  const stand = computed(() =>
+    buildStandReport({ sales: standSales.value, year: CURRENT_YEAR, online: current.value.sales })
   )
 
   // ---- Importing a past year from Excel ----
@@ -216,6 +241,9 @@ export function useSalesAnalytics() {
     current,
     previous,
     report,
+    standLoading,
+    standError,
+    stand,
     importDraft,
     importSummary,
     importing,

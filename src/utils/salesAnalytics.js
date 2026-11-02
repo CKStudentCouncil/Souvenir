@@ -98,6 +98,13 @@ export function splitItemName(name) {
   return { product: match[1].replace(/[-\s]+$/, ''), size: SIZE_ALIASES[match[2]] || match[2] }
 }
 
+// An order line split into product and size, with its amount before discounts.
+function toItem(item) {
+  const quantity = Number(item.quantity) || 0
+  const { product, size } = splitItemName(item.name)
+  return { product, size, category: categoryOf(product), quantity, amount: quantity * (Number(item.price) || 0) }
+}
+
 // An order reduced to what the charts use. `offset` is the time since the
 // campaign's first day began, kept inside the sale period: orders placed
 // before the opening (staff) count at the start of day 1, orders after a past
@@ -105,11 +112,7 @@ export function splitItemName(name) {
 function toSale(order, campaign) {
   const time = parseOrderDate(order.createdAt)?.getTime() ?? campaign.start
   const offset = Math.min(Math.max(time - campaign.start, 0), campaign.end - campaign.start - 1)
-  const items = (order.items || []).map((item) => {
-    const quantity = Number(item.quantity) || 0
-    const { product, size } = splitItemName(item.name)
-    return { product, size, category: categoryOf(product), quantity, amount: quantity * (Number(item.price) || 0) }
-  })
+  const items = (order.items || []).map(toItem)
 
   const local = new Date(time + TAIWAN_OFFSET_MS)
   const combos = order.prPackageUsed
@@ -511,6 +514,89 @@ export function buildReport({ current, previous, basis }) {
     discounts: { current: discountSummary(nowBought), previous: discountSummary(pastBought) },
     basket: basketReport(nowBought, pastBought),
     mix: mixReport(nowBought, pastBought)
+  }
+}
+
+// ---- Stand sales ----
+
+// How a stand sale was paid (StandSalesPage); anything else counts as 其他.
+export const STAND_PAYMENTS = [
+  { key: 'cash', label: '現金' },
+  { key: 'transfer', label: '轉帳' },
+  { key: 'other', label: '其他' }
+]
+
+// A sale entered at the school-fair stand (standSales), reduced like toSale.
+// Its hour is when it was entered, or null when it was entered on a later
+// day than it was sold (補登), which says nothing about when it was sold.
+function toStandSale(sale) {
+  const created = parseOrderDate(sale.createdAt)
+  const items = (sale.items || []).map(toItem)
+  return {
+    date: sale.soldAt,
+    hour: created && taiwanDate(created) === sale.soldAt
+      ? new Date(created.getTime() + TAIWAN_OFFSET_MS).getUTCHours()
+      : null,
+    payment: STAND_PAYMENTS.some((method) => method.key === sale.paymentMethod) ? sale.paymentMethod : 'other',
+    total: Number(sale.total) || 0,
+    units: items.reduce((sum, item) => sum + item.quantity, 0),
+    items
+  }
+}
+
+function revenueOf(sales) {
+  return sales.reduce((sum, sale) => sum + sale.total, 0)
+}
+
+// A year's stand sales, and how they compare with `online`, this year's online
+// orders (the live campaign's sales). Past years have no stand sales.
+export function buildStandReport({ sales, year, online }) {
+  const stand = sales.filter((sale) => String(sale.soldAt).startsWith(`${year}-`)).map(toStandSale)
+  const summary = summarize(stand)
+  // Like the marketing charts, the product comparisons leave out PR packages.
+  const onlineBought = online.filter((sale) => !sale.pr)
+
+  // Every hour from the first sale's to the last's, so quiet hours show as gaps.
+  const timed = stand.filter((sale) => sale.hour != null)
+  const byHour = groupBy(timed, (sale) => sale.hour)
+  const first = Math.min(...byHour.keys())
+  const hours = timed.length
+    ? Array.from({ length: Math.max(...byHour.keys()) - first + 1 }, (_, i) => {
+      const matched = byHour.get(first + i) || []
+      return { hour: first + i, count: matched.length, share: matched.length / timed.length, revenue: revenueOf(matched) }
+    })
+    : []
+
+  // Each product's units and its share of the channel's units, stand best sellers first.
+  const standProducts = productRows(stand)
+  const onlineProducts = productRows(onlineBought)
+  const unitShare = (rows, label) => {
+    const total = rows.reduce((sum, row) => sum + row.units, 0)
+    const count = rows.find((row) => row.label === label)?.units || 0
+    return { count, share: total ? count / total : 0 }
+  }
+
+  return {
+    count: stand.length,
+    summary,
+    online: summarize(online),
+    days: [...groupBy(stand, (sale) => sale.date)]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, daySales]) => ({ date, label: formatDay(taiwanDayStart(date)), ...summarize(daySales) })),
+    hours,
+    // Entered on a later day (補登), so left out of the hours.
+    untimed: stand.length - timed.length,
+    payments: STAND_PAYMENTS.map(({ key, label }) => {
+      const matched = stand.filter((sale) => sale.payment === key)
+      return { key, label, sales: matched.length, revenue: revenueOf(matched) }
+    }),
+    products: standProducts,
+    mix: [...new Set([...standProducts, ...onlineProducts].map((row) => row.label))].map((label) => ({
+      label,
+      online: unitShare(onlineProducts, label),
+      stand: unitShare(standProducts, label)
+    })),
+    sizes: sizeRows(onlineBought, stand).map(({ label, current, previous }) => ({ label, online: current, stand: previous }))
   }
 }
 

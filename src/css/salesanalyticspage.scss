@@ -370,6 +370,53 @@
   margin-bottom: 36px;
 }
 
+/* Online and stand sales added up, above the online figures. */
+.total-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.total {
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: #f5f5f7;
+}
+
+/* Online and stand as one bar, split by share with a 2px gap. */
+.total-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin-top: 12px;
+
+  span {
+    min-width: 3px;
+    border-radius: 4px;
+  }
+}
+
+.total-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 8px 0 0;
+  color: #6e6e73;
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.stand-kpis {
+  margin-bottom: 20px;
+}
+
 .kpi {
   padding: 18px 20px;
   border: 1px solid #e5e5e7;
@@ -553,8 +600,13 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .kpi {
+  .kpi,
+  .total {
     padding: 14px 16px;
+  }
+
+  .total-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .kpi-value {

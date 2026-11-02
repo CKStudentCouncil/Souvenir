@@ -108,7 +108,7 @@
           </label>
         </div>
 
-        <div v-if="form.paymentMethod === 'cash' && total" class="cash">
+        <div v-if="cashShown" class="cash">
           <span class="cash-label">收款</span>
           <div class="tender-row">
             <button
@@ -116,24 +116,46 @@
               :key="amount"
               type="button"
               class="tender num"
-              :class="{ 'is-picked': received === amount }"
-              @click="received = amount"
+              :class="{ 'is-picked': !digits && received === amount }"
+              @click="pickTender(amount)"
             >
               {{ amount === total ? '剛好' : formatNumber(amount) }}
             </button>
           </div>
-          <input
-            v-model.number="received"
-            class="tender-input num"
-            type="number"
-            min="0"
-            step="1"
-            inputmode="numeric"
-            enterkeyhint="done"
-            placeholder="其他金額"
-            aria-label="收款金額"
-            @keydown.enter.prevent
+          <button
+            type="button"
+            class="amount-display"
+            :class="{ 'is-open': keypadOpen, 'is-picked': digits }"
+            aria-controls="cash-keypad"
+            :aria-expanded="keypadOpen"
+            @click="toggleKeypad"
           >
+            <span>其他金額</span>
+            <strong class="num" :class="{ 'is-empty': !digits }" aria-live="polite">
+              {{ digits ? formatCurrency(Number(digits)) : '輸入金額' }}
+            </strong>
+          </button>
+          <div
+            v-if="keypadOpen"
+            id="cash-keypad"
+            ref="keypad"
+            class="keypad"
+            role="group"
+            aria-label="輸入收款金額"
+          >
+            <button
+              v-for="key in KEYPAD_KEYS"
+              :key="key"
+              type="button"
+              class="keypad-key num"
+              :aria-label="key === 'back' ? '刪除一位' : undefined"
+              @click="pressKey(key)"
+            >
+              <q-icon v-if="key === 'back'" name="backspace" size="22px" />
+              <template v-else>{{ key }}</template>
+            </button>
+            <button type="button" class="keypad-done" @click="keypadOpen = false">完成</button>
+          </div>
           <p v-if="received" class="change" :class="{ 'is-short': change < 0 }">
             <span>{{ change < 0 ? '還差' : '找零' }}</span>
             <strong class="num">{{ formatCurrency(Math.abs(change)) }}</strong>
@@ -156,7 +178,7 @@
       </section>
 
       <div class="checkout-bar">
-        <p v-if="saveError" class="bar-error" role="alert">{{ saveError }}</p>
+        <p v-if="barError" class="bar-error" role="alert">{{ barError }}</p>
         <div class="bar-row">
           <div class="bar-summary" aria-live="polite">
             <span>{{ barCaption }}</span>
@@ -261,8 +283,14 @@ const PAYMENT_METHODS = [
 ]
 const PAYMENT_LABELS = Object.fromEntries(PAYMENT_METHODS.map(({ value, label }) => [value, label]))
 
-// Firestore rules cap one line of a sale at 999 pieces
+// Firestore rules cap one line of a sale at 999 pieces, and a sale at 10
+// lines: they check each line separately within a per-request budget
 const MAX_QUANTITY = 999
+const MAX_LINES = 10
+
+// The received-amount keypad, laid out like a calculator; up to NT$ 999,999
+const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', 'back']
+const MAX_DIGITS = 6
 
 // The stand charges the original price (orPrice), not the pre-order price.
 // Clothing is sold by size, so each size is its own item with the same id as
@@ -287,10 +315,14 @@ const form = ref({ soldAt: today.value, paymentMethod: 'cash', note: '' })
 // Items in this sale, in the order they were tapped: catalog item + quantity
 const lines = ref([])
 const received = ref(null)
+// The amount typed on the keypad; empty when a quick amount was picked
+const digits = ref('')
+const keypadOpen = ref(false)
+const keypad = ref(null)
 const noteOpen = ref(false)
 const noteInput = ref(null)
 const saving = ref(false)
-const saveError = ref('')
+const barError = ref('')
 
 const sales = ref([])
 const loading = ref(true)
@@ -303,6 +335,7 @@ const isBackfill = computed(() => form.value.soldAt !== today.value)
 const total = computed(() => itemsTotal(lines.value))
 const itemCount = computed(() => lines.value.reduce((sum, line) => sum + line.quantity, 0))
 const change = computed(() => (Number(received.value) || 0) - total.value)
+const cashShown = computed(() => form.value.paymentMethod === 'cash' && total.value > 0)
 
 // What a buyer is likely to hand over: the exact amount, then the next round
 // hundred, five hundred and thousands
@@ -423,9 +456,10 @@ function pickLabel(item) {
 }
 
 function addOne(item) {
-  saveError.value = ''
+  barError.value = ''
   const line = lines.value.find((candidate) => candidate.id === item.id)
   if (line) line.quantity = Math.min(line.quantity + 1, MAX_QUANTITY)
+  else if (lines.value.length >= MAX_LINES) barError.value = `一筆最多 ${MAX_LINES} 種商品，請先登記這筆，其餘另登一筆。`
   else lines.value.push({ ...itemById.get(item.id), quantity: 1 })
 }
 
@@ -434,6 +468,38 @@ function removeOne(item) {
   if (index === -1) return
   if (lines.value[index].quantity > 1) lines.value[index].quantity -= 1
   else lines.value.splice(index, 1)
+}
+
+function pickTender(amount) {
+  received.value = amount
+  digits.value = ''
+  keypadOpen.value = false
+}
+
+async function toggleKeypad() {
+  keypadOpen.value = !keypadOpen.value
+  if (!keypadOpen.value) return
+  await nextTick()
+  keypad.value?.scrollIntoView({ block: 'nearest' })
+}
+
+function pressKey(key) {
+  const next = key === 'back' ? digits.value.slice(0, -1) : digits.value + key
+  // No leading zeros, and nothing past MAX_DIGITS
+  if (next === digits.value || next.startsWith('0') || next.length > MAX_DIGITS) return
+  digits.value = next
+  received.value = next ? Number(next) : null
+}
+
+// A laptop at the stand can use its own keyboard while the keypad is open
+function typeOnKeypad(event) {
+  if (!keypadOpen.value || !cashShown.value || event.metaKey || event.ctrlKey || event.altKey) return
+  if (event.target.closest?.('input, textarea, select')) return
+  if (/^\d$/.test(event.key)) pressKey(event.key)
+  else if (event.key === 'Backspace') pressKey('back')
+  else if (event.key === 'Enter' || event.key === 'Escape') keypadOpen.value = false
+  else return
+  event.preventDefault()
 }
 
 async function openNote() {
@@ -447,14 +513,16 @@ async function openNote() {
 function resetSale() {
   lines.value = []
   received.value = null
+  digits.value = ''
+  keypadOpen.value = false
   noteOpen.value = false
-  saveError.value = ''
+  barError.value = ''
   form.value = { soldAt: form.value.soldAt, paymentMethod: 'cash', note: '' }
 }
 
 async function saveSale() {
   if (!lines.value.length || saving.value) return
-  saveError.value = ''
+  barError.value = ''
   saving.value = true
   const { soldAt, paymentMethod, note } = form.value
   const confirmation = `已登記 ${formatCurrency(total.value)}` +
@@ -475,7 +543,7 @@ async function saveSale() {
     resetSale()
   } catch (error) {
     console.error('Saving stand sale failed:', error)
-    saveError.value = '登記失敗，請確認網路連線後再按一次。'
+    barError.value = '登記失敗，請確認網路連線後再按一次。'
   } finally {
     saving.value = false
   }
@@ -507,11 +575,13 @@ onMounted(() => {
     }
   )
   document.addEventListener('visibilitychange', refreshToday)
+  document.addEventListener('keydown', typeOnKeypad)
 })
 
 onBeforeUnmount(() => {
   stopWatching?.()
   document.removeEventListener('visibilitychange', refreshToday)
+  document.removeEventListener('keydown', typeOnKeypad)
 })
 </script>
 

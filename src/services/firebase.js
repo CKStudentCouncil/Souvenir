@@ -1,9 +1,7 @@
 import { initializeApp } from 'firebase/app'
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
 import { getAuth } from 'firebase/auth'
 import { initializeFirestore } from 'firebase/firestore'
 import { getFunctions } from 'firebase/functions'
-import { APP_CHECK_SITE_KEY } from 'shared/config'
 
 const firebaseConfig = {
   apiKey: 'AIzaSyB8PR6m1CjfxX4JH4BEQXJcs2EjSnDssbE',
@@ -16,14 +14,6 @@ const firebaseConfig = {
 }
 
 export const app = initializeApp(firebaseConfig)
-
-// Proves requests come from this website (createOrder requires it once a key is set).
-if (APP_CHECK_SITE_KEY) {
-  initializeAppCheck(app, {
-    provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),
-    isTokenAutoRefreshEnabled: true
-  })
-}
 
 export const auth = getAuth(app)
 // Avoid streaming Fetch requests that can fail Safari's access-control checks.

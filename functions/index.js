@@ -2,7 +2,7 @@ import QRCode from 'qrcode'
 
 import { getAuth } from 'firebase-admin/auth'
 
-import { ADMIN_ROLES, APP_CHECK_SITE_KEY, SITE_URL, STAFF_ROLES, isSaleEnded, isShopOpen } from './shared/config.js'
+import { ADMIN_ROLES, SITE_URL, STAFF_ROLES, isSaleEnded, isShopOpen } from './shared/config.js'
 import { generateEmailHTML } from './lib/emailTemplates.js'
 import { MAIL_SECRETS, createTransporter, fromHeader } from './lib/mailer.js'
 import { buildOrder, saveOrderWithNewId } from './lib/orders.js'
@@ -16,9 +16,8 @@ function isAnonymous(auth) {
 }
 
 // Called by the checkout page. Guests are signed in anonymously, so every
-// order records the uid that owns it (see firestore.rules). With App Check
-// on (shared/config.js), only requests from this website are accepted.
-export const createOrder = inTaiwan({ enforceAppCheck: Boolean(APP_CHECK_SITE_KEY) })
+// order records the uid that owns it (see firestore.rules).
+export const createOrder = inTaiwan()
   .https.onCall(async (data, context) => {
     if (!context.auth) {
       throw new HttpsError('unauthenticated', '請重新整理頁面後再試一次')
