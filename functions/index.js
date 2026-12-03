@@ -10,6 +10,7 @@ import { HttpsError, assertRole, db, getRole, inTaiwan } from './lib/common.js'
 
 export { prepareOrderNotification, sendOrderNotification, getOrderNotificationStatus } from './lib/notifications.js'
 export { processMailQueue } from './lib/mailQueue.js'
+export { mcp, mcpAuthorization } from './lib/mcp/index.js'
 
 function isAnonymous(auth) {
   return auth?.token?.firebase?.sign_in_provider === 'anonymous'

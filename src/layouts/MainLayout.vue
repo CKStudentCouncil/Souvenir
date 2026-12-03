@@ -84,6 +84,14 @@
         </router-link>
 
         <router-link
+          v-if="auth.isSuperAdmin"
+          to="/admin/mcp"
+          @click="menuOpen = false"
+        >
+          AI 資料連線
+        </router-link>
+
+        <router-link
           v-if="auth.isManager"
           to="/admin/survey"
           @click="menuOpen = false"

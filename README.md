@@ -15,6 +15,7 @@ The application allows visitors to browse merchandise, place orders, and track t
 - Prices and discounts re-checked on the server for every order
 - Automated order confirmation emails and bulk notification emails through Cloud Functions
 - Launch gate that redirects visitors to `/comingsoon` before the sale opens
+- AI 資料連線 (MCP) for super admins: connect Claude or another MCP client and ask about orders, sales and surveys in plain language, read-only. Tools sign in through OAuth on `/admin/mcp/authorize`; grants are revoked on `/admin/mcp`. Setup in [functions/README.md](functions/README.md#mcp-唯讀連線-ai-tools)
 
 ## Tech Stack
 
@@ -58,6 +59,7 @@ src/
 functions/                 # Firebase Cloud Functions
 ├── index.js               # createOrder, sendOrderQRCode, sendOrderNotification, sendSurveyInvitation
 ├── lib/                   # Order validation, email templates, SES mailer
+│   └── mcp/               # Read-only MCP server for AI tools (mcp, mcpAuthorization)
 └── shared/                # Catalog, pricing and settings used by BOTH the web app and the functions
                            #   (imported in the web app as `shared/...`)
 firestore.rules            # Firestore security rules
@@ -71,7 +73,7 @@ public/                    # Static assets (product images go in public/product-
 | What | File |
 |---|---|
 | Products, prices, sizes, schools, gift rule, combo deals | `functions/shared/catalog.js` |
-| Shop opening time, roles | `functions/shared/config.js` |
+| Shop opening time, roles, MCP server address | `functions/shared/config.js` |
 | Survey questions | `src/data/surveyQuestions.js` |
 
 The catalog is shared, so after changing prices deploy **both** the website and the Cloud Functions.
@@ -207,6 +209,8 @@ firebase deploy
 | `/orders/:id` | Order detail |
 | `/admin` | Admin dashboard |
 | `/admin/analytics` | Financial report 財務報表 (super admins) |
+| `/admin/mcp` | AI 資料連線: MCP address, how to connect, revoking (super admins) |
+| `/admin/mcp/authorize` | Where a super admin approves an AI tool's sign-in |
 | `/admin/login` | Admin login |
 | `/comingsoon` | Pre-launch landing page |
 
@@ -228,7 +232,7 @@ Before `SHOP_OPEN_AT` in `functions/shared/config.js`, visitors are redirected t
 |---|---|
 | `manager` 友校幹部 | View survey results, see the shop before it opens |
 | `admin` 建班幹部 | Everything above, plus view/edit/delete all orders, export Excel, print receipts, email payment/pickup notifications and survey invitations to buyers |
-| `super_admin` 系統管理員 | Everything above, plus manage staff accounts, view the financial report and delete all orders after the sale |
+| `super_admin` 系統管理員 | Everything above, plus manage staff accounts, view the financial report, delete all orders after the sale and connect AI tools (MCP) |
 
 ### Financial report (財務報表)
 

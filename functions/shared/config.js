@@ -14,6 +14,12 @@ export function isSaleEnded(now = new Date()) {
 
 export const SITE_URL = 'https://souvenir.cksc.tw'
 
+// MCP 唯讀連線 (functions/lib/mcp): the deployed mcp function's run.app
+// address with /mcp on the end, e.g. https://mcp-xxxxxxxxxx-de.a.run.app/mcp
+// (functions/README.md, MCP). Shown on /admin/mcp for super admins to paste
+// into their AI tool; empty until the function is deployed.
+export const MCP_SERVER_URL = ''
+
 // Staff roles, stored in users/{uid}.role.
 export const ROLE_LABELS = {
   super_admin: '系統管理員',

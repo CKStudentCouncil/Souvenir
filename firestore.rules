@@ -10,6 +10,10 @@ rules_version = '2';
 //   surveyResponses/{id}: public, validated survey submissions; staff can read.
 //   salesArchive/{year} and its chunks/{n}: past years' orders for the
 //     analytics page, without names or contact details; super admins only.
+//   standSales/{id}: sales entered at the school-fair stand; admins only.
+//   mcpAccess/{uid}: when the account's AI-tool (MCP) grants were last
+//     revoked; super admins only. Read by the mcp Cloud Function.
+//   notificationJobs, mailQueue, mailQueueControl: server-only bulk email.
 //
 // Cloud Functions use the Admin SDK and bypass these rules.
 service cloud.firestore {
@@ -254,6 +258,22 @@ service cloud.firestore {
         && request.resource.data.createdByName is string
         && request.resource.data.createdByName.size() <= 100;
       allow update, delete: if false;
+    }
+
+    // ---------- AI data connection (MCP) ----------
+
+    // MCP 唯讀連線 (functions/lib/mcp, /admin/mcp): a super admin cuts off
+    // every MCP grant an account approved before now; the mcp function reads
+    // it on each request. Any super admin may cut off any account's grants (a
+    // lost laptop), which only makes them sign in again; nobody deletes the
+    // record or sets a time other than now.
+    match /mcpAccess/{uid} {
+      allow get: if isSuperAdmin();
+
+      allow create, update: if isSuperAdmin()
+        && request.resource.data.keys().hasOnly(['revokedBefore', 'revokedByUid'])
+        && request.resource.data.revokedBefore == request.time
+        && request.resource.data.revokedByUid == request.auth.uid;
     }
 
     // Anything not matched above is denied.

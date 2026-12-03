@@ -117,6 +117,22 @@ const routes = [
         path: 'survey',
         name: 'admin-survey',
         component: () => import('pages/SurveyAdminPage.vue')
+      },
+      {
+        // AI 資料連線: the MCP address, how to connect an AI tool, and
+        // revoking this account's grants (functions/lib/mcp)
+        path: 'mcp',
+        name: 'admin-mcp',
+        component: () => import('pages/McpPage.vue'),
+        meta: { requiresSuperAdmin: true }
+      },
+      {
+        // MCP 唯讀連線: an AI tool's sign-in, approved by a super admin. Open
+        // to any staff login so a wrong account is told why and can switch;
+        // the page and mcpAuthorization check the role.
+        path: 'mcp/authorize',
+        name: 'admin-mcp-authorize',
+        component: () => import('pages/McpAuthorizePage.vue')
       }
     ]
   },
