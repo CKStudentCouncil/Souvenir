@@ -18,7 +18,7 @@ export const SITE_URL = 'https://souvenir.cksc.tw'
 // address with /mcp on the end, e.g. https://mcp-xxxxxxxxxx-de.a.run.app/mcp
 // (functions/README.md, MCP). Shown on /admin/mcp for super admins to paste
 // into their AI tool; empty until the function is deployed.
-export const MCP_SERVER_URL = ''
+export const MCP_SERVER_URL = 'https://mcp-3dhk53eoua-de.a.run.app/mcp'
 
 // Staff roles, stored in users/{uid}.role.
 export const ROLE_LABELS = {
