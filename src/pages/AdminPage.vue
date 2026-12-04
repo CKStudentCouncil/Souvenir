@@ -70,6 +70,28 @@
       </button>
     </div>
 
+    <div class="panel export-panel">
+      <div>
+        <h2>批次標記</h2>
+        <p class="panel-copy">選學校與班級，一次把多筆訂單標記為已付款或已交貨，例如班代統一繳費、領貨時。</p>
+      </div>
+      <button
+        type="button"
+        class="btn"
+        @click="showBulkModal = true"
+      >
+        開始批次標記
+      </button>
+    </div>
+
+    <BulkStatusModal
+      v-if="showBulkModal"
+      :orders="orders"
+      :school="selectedSchool"
+      :mark="setStatusMany"
+      @close="showBulkModal = false"
+    />
+
     <div class="panel notify-panel">
       <div class="notify-header">
         <h2>自動寄送通知</h2>
@@ -622,6 +644,7 @@ import { canClearNotification, needsNotificationEnqueue } from 'src/utils/notifi
 import { ORDER_STATUS_LABELS, formatOrderDate, getOrderClass } from 'src/utils/orders'
 import { buildClassReceiptsHtml, printHtml } from 'src/utils/receipts'
 import { CURRENT_YEAR } from 'src/utils/salesAnalytics'
+import BulkStatusModal from 'src/components/BulkStatusModal.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -642,11 +665,14 @@ const {
   deliveryStats,
   fetchOrders,
   setStatus,
+  setStatusMany,
   deleteOrder,
   exportToExcel
 } = useAdminOrders()
 
 onMounted(fetchOrders)
+
+const showBulkModal = ref(false)
 
 // '已交貨' / '已付款' on those tabs, empty on the all-orders tab.
 const tabLabel = computed(() => ORDER_STATUS_LABELS[activeTab.value] || '')

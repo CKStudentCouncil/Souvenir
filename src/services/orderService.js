@@ -82,25 +82,23 @@ export function statusMessage(field, value) {
   return STATUS_MESSAGES[field][value ? 1 : 0]
 }
 
-// Sets `delivered` or `paid` and records who changed it. Returns the patch
-// with a local timestamp so the page can show it without reloading.
-export async function updateOrderStatus(orderId, field, value, staff) {
+// `delivered` or `paid` and who changed it, as firestore.rules expects.
+function statusFields(field, value, staff, at) {
   const prefix = STATUS_FIELDS[field]
   if (!prefix) throw new Error(`Unknown order status: ${field}`)
-
-  await updateDoc(doc(db, 'orders', orderId), {
-    [field]: value,
-    [`${prefix}UpdatedAt`]: serverTimestamp(),
-    [`${prefix}UpdatedBy`]: staff.uid,
-    [`${prefix}UpdatedByName`]: staff.name
-  })
-
   return {
     [field]: value,
-    [`${prefix}UpdatedAt`]: new Date(),
+    [`${prefix}UpdatedAt`]: at,
     [`${prefix}UpdatedBy`]: staff.uid,
     [`${prefix}UpdatedByName`]: staff.name
   }
+}
+
+// Sets `delivered` or `paid` and records who changed it. Returns the patch
+// with a local timestamp so the page can show it without reloading.
+export async function updateOrderStatus(orderId, field, value, staff) {
+  await updateDoc(doc(db, 'orders', orderId), statusFields(field, value, staff, serverTimestamp()))
+  return statusFields(field, value, staff, new Date())
 }
 
 export async function deleteOrderById(orderId) {
@@ -108,15 +106,29 @@ export async function deleteOrderById(orderId) {
 }
 
 // Firestore's limit on writes in one batch.
-const DELETE_BATCH_SIZE = 500
+const BATCH_SIZE = 500
+
+// updateOrderStatus() for many orders, a batch at a time. After each batch is
+// saved, calls onSaved with its ids and the patch for the page. If a batch
+// fails, the earlier ones stay saved.
+export async function updateOrdersStatus(orderIds, field, value, staff, onSaved) {
+  const update = statusFields(field, value, staff, serverTimestamp())
+  for (let i = 0; i < orderIds.length; i += BATCH_SIZE) {
+    const ids = orderIds.slice(i, i + BATCH_SIZE)
+    const batch = writeBatch(db)
+    ids.forEach((id) => batch.update(doc(db, 'orders', id), update))
+    await batch.commit()
+    onSaved?.(ids, statusFields(field, value, staff, new Date()))
+  }
+}
 
 // Deletes these orders a batch at a time, calling onProgress with how many are
 // gone after each batch. If a batch fails, the earlier ones stay deleted.
 export async function deleteOrdersByIds(orderIds, onProgress) {
-  for (let i = 0; i < orderIds.length; i += DELETE_BATCH_SIZE) {
+  for (let i = 0; i < orderIds.length; i += BATCH_SIZE) {
     const batch = writeBatch(db)
-    orderIds.slice(i, i + DELETE_BATCH_SIZE).forEach((id) => batch.delete(doc(db, 'orders', id)))
+    orderIds.slice(i, i + BATCH_SIZE).forEach((id) => batch.delete(doc(db, 'orders', id)))
     await batch.commit()
-    onProgress?.(Math.min(i + DELETE_BATCH_SIZE, orderIds.length))
+    onProgress?.(Math.min(i + BATCH_SIZE, orderIds.length))
   }
 }
