@@ -72,18 +72,13 @@
       class="tabs"
     >
       <button
+        v-for="tab in DELIVERY_TABS"
+        :key="tab.value"
         type="button"
-        :class="{ active: activeTab === 'all' }"
-        @click="activeTab = 'all'"
+        :class="{ active: activeTab === tab.value }"
+        @click="activeTab = tab.value"
       >
-        全部訂單 (<span class="num">{{ tabCounts.all }}</span>)
-      </button>
-      <button
-        type="button"
-        :class="{ active: activeTab === 'delivered' }"
-        @click="activeTab = 'delivered'"
-      >
-        已交貨 (<span class="num">{{ tabCounts.delivered }}</span>)
+        {{ tab.label }} (<span class="num">{{ tabCounts[tab.value] }}</span>)
       </button>
     </div>
 
@@ -654,7 +649,7 @@ import { schools } from 'shared/catalog'
 import { notificationRecipients } from 'shared/format'
 import { useAuthStore } from 'src/stores/auth'
 import { useToastStore } from 'src/stores/toast'
-import { PAYMENT_FILTERS, useAdminOrders } from 'src/composables/useAdminOrders'
+import { DELIVERY_TABS, PAYMENT_FILTERS, useAdminOrders } from 'src/composables/useAdminOrders'
 import { useOrderPurge } from 'src/composables/useOrderPurge'
 import { useNotificationJob } from 'src/composables/useNotificationJob'
 import { canClearNotification, needsNotificationEnqueue } from 'src/utils/notificationProgress'

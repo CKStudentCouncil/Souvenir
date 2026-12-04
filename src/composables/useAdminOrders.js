@@ -14,6 +14,13 @@ export const PAYMENT_FILTERS = [
   { value: 'paid', label: '已付款' }
 ]
 
+// Tabs of the admin order list, by pickup status.
+export const DELIVERY_TABS = [
+  { value: 'all', label: '全部訂單' },
+  { value: 'undelivered', label: '未交貨' },
+  { value: 'delivered', label: '已交貨' }
+]
+
 // Order list, filters, statistics and actions for the admin page.
 export function useAdminOrders() {
   const auth = useAuthStore()
@@ -21,7 +28,7 @@ export function useAdminOrders() {
 
   const orders = ref([])
   const loading = ref(true)
-  // 'all' | 'delivered'
+  // 'all' | 'undelivered' | 'delivered' (DELIVERY_TABS)
   const activeTab = ref('all')
   // 'all' | 'unpaid' | 'paid' (PAYMENT_FILTERS)
   const paymentFilter = ref('all')
@@ -52,22 +59,20 @@ export function useAdminOrders() {
   // The tab and the 付款狀態 bar narrow that down for the list, statistics
   // and Excel. Each tab and bar option counts the orders it would show
   // with the other one left as it is.
-  const deliveryFilter = computed(() => (activeTab.value === 'delivered' ? 'delivered' : 'all'))
   function countFiltered(filter) {
     return filteredOrders.value.filter((order) => matchesBulkFilter(order, filter)).length
   }
-  const tabCounts = computed(() => ({
-    all: countFiltered({ payment: paymentFilter.value }),
-    delivered: countFiltered({ payment: paymentFilter.value, delivery: 'delivered' })
-  }))
+  const tabCounts = computed(() => Object.fromEntries(
+    DELIVERY_TABS.map(({ value }) => [value, countFiltered({ payment: paymentFilter.value, delivery: value })])
+  ))
   const paymentCounts = computed(() => Object.fromEntries(
-    PAYMENT_FILTERS.map(({ value }) => [value, countFiltered({ payment: value, delivery: deliveryFilter.value })])
+    PAYMENT_FILTERS.map(({ value }) => [value, countFiltered({ payment: value, delivery: activeTab.value })])
   ))
   const currentOrders = computed(() => filteredOrders.value.filter((order) =>
-    matchesBulkFilter(order, { payment: paymentFilter.value, delivery: deliveryFilter.value })
+    matchesBulkFilter(order, { payment: paymentFilter.value, delivery: activeTab.value })
   ))
-  // e.g. '未付款、已交貨'; '' when nothing narrows the list.
-  const listLabel = computed(() => orderListLabel({ payment: paymentFilter.value, delivery: deliveryFilter.value }))
+  // e.g. '未付款、未交貨'; '' when nothing narrows the list.
+  const listLabel = computed(() => orderListLabel({ payment: paymentFilter.value, delivery: activeTab.value }))
   const currentStats = computed(() => calculateStatistics(currentOrders.value))
   const deliveryStats = computed(() => calculateDeliveryStats(currentOrders.value))
 
@@ -124,7 +129,7 @@ export function useAdminOrders() {
   function exportToExcel() {
     exportOrdersToExcel(currentOrders.value, {
       payment: paymentFilter.value,
-      delivery: deliveryFilter.value,
+      delivery: activeTab.value,
       school: selectedSchool.value
     })
     toast.show('Excel 已匯出')
