@@ -44,6 +44,30 @@
       >
     </div>
 
+    <div class="filter-block">
+      <span
+        id="payment-filter-label"
+        class="filter-label"
+      >付款狀態：</span>
+      <div
+        class="type-options"
+        role="group"
+        aria-labelledby="payment-filter-label"
+      >
+        <button
+          v-for="option in PAYMENT_FILTERS"
+          :key="option.value"
+          type="button"
+          class="type-option"
+          :class="{ active: paymentFilter === option.value }"
+          :aria-pressed="paymentFilter === option.value"
+          @click="paymentFilter = option.value"
+        >
+          {{ option.label }} (<span class="num">{{ paymentCounts[option.value] }}</span>)
+        </button>
+      </div>
+    </div>
+
     <div
       class="tabs"
     >
@@ -52,21 +76,14 @@
         :class="{ active: activeTab === 'all' }"
         @click="activeTab = 'all'"
       >
-        全部訂單 (<span class="num">{{ filteredOrders.length }}</span>)
+        全部訂單 (<span class="num">{{ tabCounts.all }}</span>)
       </button>
       <button
         type="button"
         :class="{ active: activeTab === 'delivered' }"
         @click="activeTab = 'delivered'"
       >
-        已交貨 (<span class="num">{{ deliveredOrders.length }}</span>)
-      </button>
-      <button
-        type="button"
-        :class="{ active: activeTab === 'paid' }"
-        @click="activeTab = 'paid'"
-      >
-        已付款 (<span class="num">{{ paidOrders.length }}</span>)
+        已交貨 (<span class="num">{{ tabCounts.delivered }}</span>)
       </button>
     </div>
 
@@ -308,14 +325,14 @@
       class="panel export-panel"
     >
       <div>
-        <h2>{{ tabLabel ? `${tabLabel}統計與匯出` : '匯出與總覽' }}</h2>
+        <h2>{{ listLabel ? `${listLabel}統計與匯出` : '匯出與總覽' }}</h2>
         <div class="stats-row">
           <div class="stat">
-            <div>{{ tabLabel ? `${tabLabel}數` : '訂單數' }}</div>
+            <div>{{ listLabel ? `${listLabel}數` : '訂單數' }}</div>
             <div class="num">{{ currentOrders.length }}</div>
           </div>
           <div class="stat">
-            <div>{{ tabLabel ? `${tabLabel}營收` : '總營收' }}</div>
+            <div>{{ listLabel ? `${listLabel}營收` : '總營收' }}</div>
             <div class="num">NT$ {{ currentStats.totalRevenue }}</div>
           </div>
           <div class="stat">
@@ -494,7 +511,7 @@
     <div
       class="panel"
     >
-      <h2>{{ tabLabel ? `${tabLabel}商品統計` : '商品總數量' }}</h2>
+      <h2>{{ listLabel ? `${listLabel}商品統計` : '商品總數量' }}</h2>
       <ul
         v-if="Object.keys(currentStats.productCounts).length"
         class="product-stats"
@@ -513,7 +530,7 @@
     <div
       class="orders-section"
     >
-      <h2>{{ tabLabel ? `${tabLabel}訂單` : '所有訂單' }}</h2>
+      <h2>{{ listLabel ? `${listLabel}訂單` : '所有訂單' }}</h2>
       <div
         v-for="order in currentOrders"
         :key="order.id"
@@ -637,11 +654,11 @@ import { schools } from 'shared/catalog'
 import { notificationRecipients } from 'shared/format'
 import { useAuthStore } from 'src/stores/auth'
 import { useToastStore } from 'src/stores/toast'
-import { useAdminOrders } from 'src/composables/useAdminOrders'
+import { PAYMENT_FILTERS, useAdminOrders } from 'src/composables/useAdminOrders'
 import { useOrderPurge } from 'src/composables/useOrderPurge'
 import { useNotificationJob } from 'src/composables/useNotificationJob'
 import { canClearNotification, needsNotificationEnqueue } from 'src/utils/notificationProgress'
-import { ORDER_STATUS_LABELS, formatOrderDate, getOrderClass } from 'src/utils/orders'
+import { formatOrderDate, getOrderClass } from 'src/utils/orders'
 import { buildClassReceiptsHtml, printHtml } from 'src/utils/receipts'
 import { CURRENT_YEAR } from 'src/utils/salesAnalytics'
 import BulkStatusModal from 'src/components/BulkStatusModal.vue'
@@ -654,13 +671,14 @@ const {
   orders,
   loading,
   activeTab,
+  paymentFilter,
   selectedSchool,
   customerSearchInput,
   schoolOrders,
-  filteredOrders,
-  deliveredOrders,
-  paidOrders,
+  tabCounts,
+  paymentCounts,
   currentOrders,
+  listLabel,
   currentStats,
   deliveryStats,
   fetchOrders,
@@ -673,9 +691,6 @@ const {
 onMounted(fetchOrders)
 
 const showBulkModal = ref(false)
-
-// '已交貨' / '已付款' on those tabs, empty on the all-orders tab.
-const tabLabel = computed(() => ORDER_STATUS_LABELS[activeTab.value] || '')
 
 function viewOrderDetail(orderId) {
   router.push({ name: 'admin-order-detail', params: { id: orderId } })

@@ -1,7 +1,7 @@
 import { saveAs } from 'file-saver'
 import * as XLSX from 'xlsx'
 import { taiwanDate } from 'shared/format'
-import { ORDER_STATUS_LABELS, formatOrderDate, getOrderClass } from 'src/utils/orders'
+import { formatOrderDate, getOrderClass, orderListLabel } from 'src/utils/orders'
 
 function lineTotal(item) {
   return (Number(item.price) || 0) * (Number(item.quantity) || 0)
@@ -166,14 +166,14 @@ function schoolSheets(orders) {
   })
 }
 
-// `status` ('delivered' | 'paid') names the sheets and file after that tab.
-// `filename` replaces the default name.
-export function exportOrdersToExcel(orders, { status = '', school = 'all', filename = '' } = {}) {
+// `payment` and `delivery` (the admin list filters, see orderListLabel) name
+// the sheets and file. `filename` replaces the default name.
+export function exportOrdersToExcel(orders, { payment = 'all', delivery = 'all', school = 'all', filename = '' } = {}) {
   const workbook = XLSX.utils.book_new()
-  const statusLabel = ORDER_STATUS_LABELS[status] || ''
+  const statusLabel = orderListLabel({ payment, delivery })
   const sheetPrefix = statusLabel || '全部'
 
-  XLSX.utils.book_append_sheet(workbook, summarySheet(orders, status === 'delivered'), `${sheetPrefix}商品統計`)
+  XLSX.utils.book_append_sheet(workbook, summarySheet(orders, delivery === 'delivered'), `${sheetPrefix}商品統計`)
   XLSX.utils.book_append_sheet(workbook, ordersSheet(orders), `${sheetPrefix}訂單明細`)
   schoolSheets(orders).forEach(([name, sheet]) => XLSX.utils.book_append_sheet(workbook, sheet, name))
 

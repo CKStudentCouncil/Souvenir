@@ -102,7 +102,8 @@
   margin-bottom: 16px;
 }
 
-.filter-block label {
+.filter-block label,
+.filter-block .filter-label {
   display: block;
   margin-bottom: 8px;
   font-weight: 600;

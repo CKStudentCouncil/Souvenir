@@ -4,6 +4,15 @@ import { calculateStatistics, calculateDeliveryStats, exportOrdersToExcel } from
 import { useAuthStore } from 'src/stores/auth'
 import { useToastStore } from 'src/stores/toast'
 import { deleteOrderById, fetchAllOrders, statusMessage, updateOrderStatus, updateOrdersStatus } from 'src/services/orderService'
+import { matchesBulkFilter } from 'src/utils/bulkStatus'
+import { orderListLabel } from 'src/utils/orders'
+
+// Options of the 付款狀態 bar on the admin page.
+export const PAYMENT_FILTERS = [
+  { value: 'all', label: '全部' },
+  { value: 'unpaid', label: '未付款' },
+  { value: 'paid', label: '已付款' }
+]
 
 // Order list, filters, statistics and actions for the admin page.
 export function useAdminOrders() {
@@ -12,7 +21,10 @@ export function useAdminOrders() {
 
   const orders = ref([])
   const loading = ref(true)
+  // 'all' | 'delivered'
   const activeTab = ref('all')
+  // 'all' | 'unpaid' | 'paid' (PAYMENT_FILTERS)
+  const paymentFilter = ref('all')
   const selectedSchool = ref('all')
   const customerSearchInput = ref('')
   const customerSearch = ref('')
@@ -34,15 +46,28 @@ export function useAdminOrders() {
       ? orders.value
       : orders.value.filter((order) => order.school === selectedSchool.value)
   )
-  // School filter + customer search (the list, statistics and Excel).
+  // School filter + customer search.
   const filteredOrders = computed(() => schoolOrders.value.filter(matchesSearch))
-  const deliveredOrders = computed(() => filteredOrders.value.filter((order) => order.delivered))
-  const paidOrders = computed(() => filteredOrders.value.filter((order) => order.paid))
-  const currentOrders = computed(() => {
-    if (activeTab.value === 'delivered') return deliveredOrders.value
-    if (activeTab.value === 'paid') return paidOrders.value
-    return filteredOrders.value
-  })
+
+  // The tab and the 付款狀態 bar narrow that down for the list, statistics
+  // and Excel. Each tab and bar option counts the orders it would show
+  // with the other one left as it is.
+  const deliveryFilter = computed(() => (activeTab.value === 'delivered' ? 'delivered' : 'all'))
+  function countFiltered(filter) {
+    return filteredOrders.value.filter((order) => matchesBulkFilter(order, filter)).length
+  }
+  const tabCounts = computed(() => ({
+    all: countFiltered({ payment: paymentFilter.value }),
+    delivered: countFiltered({ payment: paymentFilter.value, delivery: 'delivered' })
+  }))
+  const paymentCounts = computed(() => Object.fromEntries(
+    PAYMENT_FILTERS.map(({ value }) => [value, countFiltered({ payment: value, delivery: deliveryFilter.value })])
+  ))
+  const currentOrders = computed(() => filteredOrders.value.filter((order) =>
+    matchesBulkFilter(order, { payment: paymentFilter.value, delivery: deliveryFilter.value })
+  ))
+  // e.g. '未付款、已交貨'; '' when nothing narrows the list.
+  const listLabel = computed(() => orderListLabel({ payment: paymentFilter.value, delivery: deliveryFilter.value }))
   const currentStats = computed(() => calculateStatistics(currentOrders.value))
   const deliveryStats = computed(() => calculateDeliveryStats(currentOrders.value))
 
@@ -98,7 +123,8 @@ export function useAdminOrders() {
 
   function exportToExcel() {
     exportOrdersToExcel(currentOrders.value, {
-      status: activeTab.value,
+      payment: paymentFilter.value,
+      delivery: deliveryFilter.value,
       school: selectedSchool.value
     })
     toast.show('Excel 已匯出')
@@ -108,13 +134,14 @@ export function useAdminOrders() {
     orders,
     loading,
     activeTab,
+    paymentFilter,
     selectedSchool,
     customerSearchInput,
     schoolOrders,
-    filteredOrders,
-    deliveredOrders,
-    paidOrders,
+    tabCounts,
+    paymentCounts,
     currentOrders,
+    listLabel,
     currentStats,
     deliveryStats,
     fetchOrders,
