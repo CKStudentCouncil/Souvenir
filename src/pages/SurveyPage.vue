@@ -98,7 +98,7 @@
             </div>
 
             <div class="field">
-              <label class="field-label">其他建議或想對開發團隊說的話（選填）</label>
+              <label class="field-label">其他建議（選填，本部分僅接受與系統或紀念品設計相關之改善建議，恕不接受任何與領貨與繳費相關之問題）</label>
               <textarea v-model="form.suggestion" rows="3" :maxlength="SURVEY_TEXT_MAX" placeholder="有什麼想說的都可以"></textarea>
             </div>
           </section>
