@@ -13,7 +13,7 @@ export function generateSurveyInvitationHTML() {
     <head>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>意見反饋問卷</title>
+      <title>意見回饋問卷</title>
       <style>
         body { margin: 0; padding: 0; background: #f2f2f2; font-family: -apple-system, BlinkMacSystemFont, Arial, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', 'Helvetica Neue', sans-serif; color: #1d1d1f; }
         table { border-collapse: collapse; }
@@ -21,7 +21,7 @@ export function generateSurveyInvitationHTML() {
     </head>
     <body>
       <!-- preheader: shown in inbox preview, hidden in the email body -->
-      <div style="display:none; max-height:0; overflow:hidden; opacity:0;">誠摯邀請您花幾分鐘填寫建中校慶紀念品意見反饋問卷</div>
+      <div style="display:none; max-height:0; overflow:hidden; opacity:0;">誠摯邀請您花幾分鐘填寫建中校慶紀念品意見回饋問卷</div>
 
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background: #f2f2f2; padding: 24px 0;">
         <tr>
@@ -30,7 +30,7 @@ export function generateSurveyInvitationHTML() {
 
               <tr>
                 <td style="background: #1d1d1f; padding: 24px 28px;">
-                  <p style="margin: 0; color: #ffffff; font-size: 13px; letter-spacing: .02em; opacity: .7;">意見反饋問卷</p>
+                  <p style="margin: 0; color: #ffffff; font-size: 13px; letter-spacing: .02em; opacity: .7;">意見回饋問卷</p>
                   <p style="margin: 6px 0 0; color: #ffffff; font-size: 20px; font-weight: 700;">建中校慶紀念品</p>
                 </td>
               </tr>
@@ -38,7 +38,7 @@ export function generateSurveyInvitationHTML() {
               <tr>
                 <td style="padding: 28px;">
                   <p style="margin: 0 0 4px; font-size: 15px;">親愛的訂購者您好：</p>
-                  <p style="margin: 0 0 24px; font-size: 14px; color: #6e6e73; line-height: 1.7;">感謝您訂購2026年建中校慶紀念品！為使來年校慶紀念品訂購系統更加完善，誠摯邀請您花幾分鐘填寫意見反饋問卷。問卷所蒐集之資訊僅做為系統改善使用，您的寶貴意見將幫助我們把系統做得更好。</p>
+                  <p style="margin: 0 0 24px; font-size: 14px; color: #6e6e73; line-height: 1.7;">感謝您對於2026年建中校慶紀念品的支持，為使來年校慶紀念品業務與系統更加完善，誠摯邀請您花幾分鐘填寫意見回饋問卷。問卷所蒐集之資訊僅做為系統改善使用，您的寶貴意見將幫助我們把系統做得更好。</p>
 
                   <table width="100%">
                     <tr>
