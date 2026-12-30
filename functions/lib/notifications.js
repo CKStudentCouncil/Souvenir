@@ -3,6 +3,7 @@ import { schools } from '../shared/catalog.js'
 import { ADMIN_ROLES } from '../shared/config.js'
 import { NOTIFY_DELIVERY_FILTERS, NOTIFY_PAYMENT_FILTERS, notificationRecipients } from '../shared/format.js'
 import { db, HttpsError, assertRole, inTaiwan } from './common.js'
+import { NO_SECRETS } from './credentials.js'
 import { enqueueNotificationBatch, MAX_BCC_PER_BATCH, NOTIFY_TO } from './mailQueue.js'
 import { notificationProgress } from './mailQueueCore.js'
 
@@ -143,7 +144,7 @@ export const prepareOrderNotification = inTaiwan().https.onCall(async (data, con
 
 // Retry this callable with the same jobId after an interruption: batches
 // already in the queue are never reset or resent. No SES call happens here.
-export const sendOrderNotification = inTaiwan({ timeoutSeconds: 120 })
+export const sendOrderNotification = inTaiwan({ secrets: NO_SECRETS, timeoutSeconds: 120 })
   .https.onCall(async (data, context) => {
     await assertRole(context, ADMIN_ROLES)
 
