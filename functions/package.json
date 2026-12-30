@@ -12,6 +12,7 @@
     "start": "npm run shell",
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
+    "secrets:export": "node scripts/secretsToEnv.js",
     "test": "node --test \"lib/*.test.js\""
   },
   "dependencies": {

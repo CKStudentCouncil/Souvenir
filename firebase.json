@@ -9,7 +9,14 @@
   },
   "functions": {
     "source": "functions",
-    "runtime": "nodejs22"
+    "runtime": "nodejs22",
+    "ignore": [
+      "node_modules",
+      ".git",
+      "*.log",
+      "*.local",
+      ".env*"
+    ]
   },
   "hosting": {
     "public": "dist/spa",

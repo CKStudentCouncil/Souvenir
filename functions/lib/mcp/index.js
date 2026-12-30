@@ -18,21 +18,20 @@ import { getAuth } from 'firebase-admin/auth'
 
 import { SITE_URL } from '../../shared/config.js'
 import { HttpsError, assertRole, db, getRole, inTaiwan } from '../common.js'
+import { NO_SECRETS } from '../credentials.js'
 import {
   MCP_PATH, approveRequest, authorizationServerMetadata, denyRequest, describeRequest, exchangeToken,
   protectedResourceMetadata, readAccessToken, readRequest, registerClient, startAuthorization
 } from './oauth.js'
 import { handleBody } from './rpc.js'
-import { SIGNING_SECRET, signingKey } from './tokens.js'
+import { signingKey } from './tokens.js'
 
 const REGION = 'asia-east1'
 const MCP_ROLES = ['super_admin']
 
 // The service account the mcp function runs as, given only viewer roles so
-// it cannot write (README, MCP). Its full email: the CLI completes a "name@"
-// shorthand for the function, but not when it grants the account access to
-// the function's secret, which then fails the deploy. It must exist before
-// the functions are deployed. Override in functions/.env.
+// it cannot write (README, MCP). Its full email. It must exist before the
+// functions are deployed. Override in functions/.env.
 export const MCP_SERVICE_ACCOUNT = defineString('MCP_SERVICE_ACCOUNT', {
   default: 'mcp-readonly@cksc-merchandis.iam.gserviceaccount.com'
 })
@@ -199,7 +198,7 @@ export async function handle(req, res) {
 export const mcp = onRequest({
   region: REGION,
   serviceAccount: MCP_SERVICE_ACCOUNT,
-  secrets: [SIGNING_SECRET],
+  secrets: NO_SECRETS,
   invoker: 'public',
   memory: '512MiB',
   timeoutSeconds: 300,
@@ -209,7 +208,7 @@ export const mcp = onRequest({
 
 /* ---------- the site's approval page ---------- */
 
-export const mcpAuthorization = inTaiwan({ secrets: [SIGNING_SECRET] })
+export const mcpAuthorization = inTaiwan({ secrets: NO_SECRETS })
   .https.onCall(async (data, context) => {
     await assertRole(context, MCP_ROLES)
     const key = signingKey()

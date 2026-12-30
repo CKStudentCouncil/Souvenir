@@ -1,7 +1,8 @@
 import * as functions from 'firebase-functions'
 import { defineInt } from 'firebase-functions/params'
 import { db } from './common.js'
-import { createTransporter, fromHeader, MAIL_SECRETS } from './mailer.js'
+import { NO_SECRETS } from './credentials.js'
+import { createTransporter, fromHeader } from './mailer.js'
 import { createMailQueue } from './mailQueueCore.js'
 import { generateOrderNotificationHTML } from './emailTemplates.js'
 import { generateSurveyInvitationHTML } from './surveyEmailTemplate.js'
@@ -36,6 +37,6 @@ export const enqueueNotificationBatch = (id, payload) => queue.enqueue(id, paylo
 // Sends whatever is due in mailQueue, paced to the SES rate. Only one worker
 // runs at a time (mailQueueControl/global holds its lease).
 export const processMailQueue = functions.region('asia-east1')
-  .runWith({ secrets: MAIL_SECRETS, timeoutSeconds: 120, maxInstances: 1 })
+  .runWith({ secrets: NO_SECRETS, timeoutSeconds: 120, maxInstances: 1 })
   .pubsub.schedule('every 1 minutes').timeZone('Asia/Taipei')
   .onRun(() => queue.runWorker())

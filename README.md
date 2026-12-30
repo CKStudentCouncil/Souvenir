@@ -165,12 +165,13 @@ The Cloud Functions in:
 functions/index.js
 ```
 
-expect the following Secret Manager secrets (`firebase functions:secrets:set NAME`):
+expect the following credentials in `functions/.env.cksc-merchandis`, which is never committed:
 
 - `AWS_ACCESS_KEY_ID`
 - `AWS_SECRET_ACCESS_KEY`
 - `AWS_REGION`
 - `SENDER_EMAIL`
+- `MCP_SIGNING_KEY`
 
 See `functions/README.md` for details. The website itself does not need them, but placing an order does need the deployed `createOrder` function.
 

@@ -4,7 +4,8 @@ import { getAuth } from 'firebase-admin/auth'
 
 import { ADMIN_ROLES, SITE_URL, STAFF_ROLES, isSaleEnded, isShopOpen } from './shared/config.js'
 import { generateEmailHTML } from './lib/emailTemplates.js'
-import { MAIL_SECRETS, createTransporter, fromHeader } from './lib/mailer.js'
+import { NO_SECRETS } from './lib/credentials.js'
+import { createTransporter, fromHeader } from './lib/mailer.js'
 import { buildOrder, saveOrderWithNewId } from './lib/orders.js'
 import { HttpsError, assertRole, db, getRole, inTaiwan } from './lib/common.js'
 
@@ -92,7 +93,7 @@ export const claimOrders = inTaiwan().https.onCall(async (data, context) => {
 })
 
 // Emails the order confirmation with a QR code staff scan at pickup.
-export const sendOrderQRCode = inTaiwan({ secrets: MAIL_SECRETS })
+export const sendOrderQRCode = inTaiwan({ secrets: NO_SECRETS })
   .firestore
   .document('orders/{orderId}')
   .onCreate(async (snap, context) => {
@@ -136,7 +137,7 @@ export const sendOrderQRCode = inTaiwan({ secrets: MAIL_SECRETS })
   })
 
 // Admin-triggered resend of an order confirmation.
-export const resendOrderConfirmation = inTaiwan({ secrets: MAIL_SECRETS }).https.onCall(async (data, context) => {
+export const resendOrderConfirmation = inTaiwan({ secrets: NO_SECRETS }).https.onCall(async (data, context) => {
   await assertRole(context, ADMIN_ROLES)
   const orderId = String(data?.orderId || '').trim()
   if (!orderId || orderId.length > 100) throw new HttpsError('invalid-argument', '訂單編號無效')

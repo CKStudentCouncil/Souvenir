@@ -1,13 +1,11 @@
 import nodemailer from 'nodemailer'
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2'
 
-// Secret Manager secrets every mail-sending function must request.
-export const MAIL_SECRETS = ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'SENDER_EMAIL', 'AWS_REGION']
-
-// Read at call time: secrets are only present in functions that request them.
+// SENDER_EMAIL and the AWS_* keys are set in functions/.env.cksc-merchandis
+// (credentials.js). Read at call time, so importing this never throws.
 export function senderEmail() {
   const email = (process.env.SENDER_EMAIL || '').trim()
-  if (!email) throw new Error('Missing SENDER_EMAIL secret')
+  if (!email) throw new Error('Missing SENDER_EMAIL')
   return email
 }
 
@@ -26,7 +24,7 @@ function createSesClient() {
     // Retrying a request whose response was lost can send the same message
     // twice. The mail queue (mailQueueCore.js) retries only explicit rejections.
     maxAttempts: 1,
-    // Without the secrets, the runtime's IAM role is used.
+    // Without the keys, the runtime's IAM role is used.
     ...(accessKeyId && secretAccessKey
       ? { credentials: { accessKeyId, secretAccessKey } }
       : {})
